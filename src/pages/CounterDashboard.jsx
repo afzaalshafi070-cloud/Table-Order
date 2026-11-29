@@ -19,6 +19,7 @@ import PrintableTicket from '../components/PrintableTicket.jsx'
 import DashboardNav, { NAV_ITEMS } from '../components/dashboard/DashboardNav.jsx'
 import ShiftStats from '../components/dashboard/ShiftStats.jsx'
 import ArrivalToast from '../components/dashboard/ArrivalToast.jsx'
+import BrandSplash from '../components/BrandSplash.jsx'
 import { locationLabel } from '../utils/locationLabel.js'
 import { applyTheme, applyBrandSurface, applyColorMode } from '../utils/theme.js'
 import { MENU as STARTER_MENU } from '../data/menu.js'
@@ -79,6 +80,9 @@ function WhatsAppForm({ initial, onSave }) {
 
 export default function CounterDashboard() {
   const [session, setSession] = useState(null)
+  // Restaurant intro (logo) shown once each time a session becomes active
+  // (after a fresh login or a silent resume).
+  const [showSplash, setShowSplash] = useState(false)
   const [loginError, setLoginError] = useState(null)
   const [planInfo, setPlanInfo] = useState(null)
   const [paymentAccounts, setPaymentAccounts] = useState([])
@@ -230,6 +234,7 @@ export default function CounterDashboard() {
       }
 
       setSession(created)
+      setShowSplash(true)
       applyTheme(created.theme || {})
       applyBrandSurface(created.theme || {})
       applyColorMode('light')
@@ -285,6 +290,7 @@ export default function CounterDashboard() {
         const { data, error } = await supabase.rpc('staff_resume', { p_tab_secret: tabSecret })
         if (!error && data?.ok && data.session) {
           setSession(data.session)
+          setShowSplash(true)
           applyTheme(data.session.theme || {})
           applyBrandSurface(data.session.theme || {})
           applyColorMode('light')
@@ -588,6 +594,15 @@ export default function CounterDashboard() {
   // MAIN DASHBOARD
   // ============================================================
   return (
+    <>
+    {showSplash && (
+      <BrandSplash
+        logoUrl={session.logo_url}
+        name={session.restaurant_name}
+        ready
+        onDone={() => setShowSplash(false)}
+      />
+    )}
     <div className="screen dash-root" onPointerDown={unlockAudio}>
       <DashboardNav
         active={tab}
@@ -834,5 +849,6 @@ export default function CounterDashboard() {
 
       </div>
     </div>
+    </>
   )
 }
