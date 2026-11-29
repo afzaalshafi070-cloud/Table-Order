@@ -19,6 +19,7 @@ import NameMeaning from '../components/NameMeaning.jsx'
 import ChefPopup from '../components/ChefPopup.jsx'
 import OrderSuccess from '../components/OrderSuccess.jsx'
 import NotFound from './NotFound.jsx'
+import BrandSplash from '../components/BrandSplash.jsx'
 import { Skeleton } from '../components/ui/index.js'
 import { applyTheme, applyCustomerColorMode, getSavedCustomerColorMode, applyBrandSurface } from '../utils/theme.js'
 import { locationLabel, isTakeaway } from '../utils/locationLabel.js'
@@ -36,6 +37,8 @@ export default function CustomerPortal() {
   const brandDeliveryMeta = location.state || {}
 
   const [sessionState, setSessionState] = useState('loading')
+  const [splashVisible, setSplashVisible] = useState(true)
+  const [cachedBrand] = useState(() => readBrandCache(restaurantId))
   const [sessionReload, setSessionReload] = useState(0)
   const [sessionId, setSessionId] = useState(null)
   const [langReady, setLangReady] = useState(() => hasChosenLang())
@@ -88,6 +91,12 @@ export default function CustomerPortal() {
         const taxLabel = data.tax_label || theme.tax_label || 'Tax'
         const whatsapp = data.whatsapp || theme.whatsapp || null
         setRestaurant({ ...data, theme, tax_percent: taxPercent, tax_label: taxLabel, whatsapp })
+        try {
+          localStorage.setItem(`tableorder:brand:${restaurantId}`, JSON.stringify({
+            logo_url: data.logo_url || null,
+            name: data.restaurant_name || null,
+          }))
+        } catch { /* storage full or blocked: splash just falls back to initial */ }
         // Mode must be set BEFORE the theme: applyTheme() skips light-only surface
         // variables when dark mode is active, and it reads the mode from <html>.
         applyCustomerColorMode(getSavedCustomerColorMode())
@@ -198,16 +207,32 @@ export default function CustomerPortal() {
     return <NotFound message={t('cp_missing_qr')} />
   }
 
+  // Brand intro: shown first on every QR scan. The logo comes from the
+  // cache written by the previous visit (so it can show before the network
+  // round-trip finishes), then from the live restaurant data.
+  const splashEl = splashVisible ? (
+    <BrandSplash
+      key="brand-splash"
+      logoUrl={restaurant?.logo_url || cachedBrand?.logo_url}
+      name={restaurant?.restaurant_name || cachedBrand?.name}
+      ready={sessionState === 'ready'}
+      onDone={() => setSplashVisible(false)}
+    />
+  ) : null
+
   if (sessionState === 'loading') {
     return (
-      <div className="screen" role="status" aria-label={t('cp_loading')} style={{ alignItems: 'center', justifyContent: 'center', padding: 20 }}>
-        <div style={{ width: '100%', maxWidth: 420, display: 'grid', gap: 12 }}>
-          <Skeleton height={28} width="60%" />
-          <Skeleton height={16} width="90%" />
-          <Skeleton height={72} />
-          <Skeleton height={72} />
+      <>
+        {splashEl}
+        <div className="screen" role="status" aria-label={t('cp_loading')} style={{ alignItems: 'center', justifyContent: 'center', padding: 20 }}>
+          <div style={{ width: '100%', maxWidth: 420, display: 'grid', gap: 12 }}>
+            <Skeleton height={28} width="60%" />
+            <Skeleton height={16} width="90%" />
+            <Skeleton height={72} />
+            <Skeleton height={72} />
+          </div>
         </div>
-      </div>
+      </>
     )
   }
   if (sessionState === 'invalid') {
@@ -366,9 +391,11 @@ export default function CustomerPortal() {
   }
 
 
-  if (!langReady) return <LanguageGate onDone={() => setLangReady(true)} />
+  if (!langReady) return <>{splashEl}<LanguageGate onDone={() => setLangReady(true)} /></>
 
   return (
+    <>
+    {splashEl}
     <MotionConfig reducedMotion="user">
     <div className="screen brand-surface" style={{ color: 'var(--ink)' }}>
       <ChefPopup show={showChefPopup} onDone={() => setShowChefPopup(false)} />
@@ -650,7 +677,16 @@ export default function CustomerPortal() {
       />
     </div>
     </MotionConfig>
+    </>
   )
+}
+
+function readBrandCache(restaurantId) {
+  try {
+    return JSON.parse(localStorage.getItem(`tableorder:brand:${restaurantId}`) || 'null') || null
+  } catch {
+    return null
+  }
 }
 
 function normalizeOrderItems(items) {
