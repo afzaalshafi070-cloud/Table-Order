@@ -277,7 +277,7 @@ export default function SettingsCenter({
     try {
       const ext = (file.name.split('.').pop() || 'jpg').toLowerCase()
       const path = `${session.id}/payment-qr-${Date.now()}.${ext}`
-      const url = await uploadImage('restaurant-logos', path, file)
+      const url = await uploadImage('payment-qr', path, file)
       setForm(f => ({ ...f, paymentQrUrl: url }))
       await saveThemePatch({
         paymentCash: !!form.paymentCash,
